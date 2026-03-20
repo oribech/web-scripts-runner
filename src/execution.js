@@ -30,7 +30,25 @@ export function isRunnableTabUrl(url) {
   }
 }
 
-export async function executeSavedScript(chromeApi, scriptRecord) {
+export function getUserScriptsEnableInstructions(userAgent = '') {
+  const version = getChromeVersion(userAgent);
+
+  if (version >= 138) {
+    return 'Open chrome://extensions, open this extension\'s Details page, enable "Allow User Scripts", then reopen the popup.';
+  }
+
+  return 'Open chrome://extensions, enable Developer mode, then reopen the popup.';
+}
+
+export function getUserScriptsUnavailableMessage(userAgent = '') {
+  return `Chrome User Scripts is required to run saved snippets safely. ${getUserScriptsEnableInstructions(userAgent)}`;
+}
+
+export async function executeSavedScript(
+  chromeApi,
+  scriptRecord,
+  { userAgent = globalThis.navigator?.userAgent ?? '' } = {},
+) {
   const [tab] = await chromeApi.tabs.query({ active: true, currentWindow: true });
 
   if (!tab?.id) {
@@ -38,46 +56,78 @@ export async function executeSavedScript(chromeApi, scriptRecord) {
   }
 
   if (!isRunnableTabUrl(tab.url)) {
-    throw new Error('Chrome does not allow script injection on this page. Open a normal website tab and try again.');
+    throw new Error(getBlockedPageMessage(tab.url));
   }
 
-  let executionResults;
+  await assertUserScriptsAvailable(chromeApi, userAgent);
+
+  let mainWorldResults;
 
   try {
-    executionResults = await chromeApi.scripting.executeScript({
+    mainWorldResults = await chromeApi.userScripts.execute({
       target: { tabId: tab.id },
+      js: [{ code: scriptRecord.script }],
       world: 'MAIN',
-      args: [scriptRecord.script],
-      func: async (source) => {
-        try {
-          const executor = new Function(
-            `return (async () => {\n${source}\n})();\n//# sourceURL=web-scripts-runner-user-script.js`,
-          );
-
-          return {
-            ok: true,
-            value: await executor(),
-          };
-        } catch (error) {
-          return {
-            ok: false,
-            error: error instanceof Error ? error.stack || error.message : String(error),
-          };
-        }
-      },
     });
   } catch (error) {
-    throw new Error(toFriendlyMessage(error));
+    if (!shouldFallbackToUserScriptWorld(error)) {
+      throw new Error(toFriendlyMessage(error));
+    }
   }
 
-  const [firstResult] = executionResults ?? [];
-  const result = firstResult?.result;
-
-  if (!result?.ok) {
-    throw new Error(result?.error || `Action "${scriptRecord.name}" failed.`);
+  if (mainWorldResults) {
+    return unwrapExecutionResults(mainWorldResults, scriptRecord, 'MAIN');
   }
 
-  return result.value;
+  const userScriptResults = await chromeApi.userScripts.execute({
+    target: { tabId: tab.id },
+    js: [{ code: scriptRecord.script }],
+    world: 'USER_SCRIPT',
+  });
+
+  return unwrapExecutionResults(userScriptResults, scriptRecord, 'USER_SCRIPT');
+}
+
+async function assertUserScriptsAvailable(chromeApi, userAgent) {
+  if (!chromeApi.userScripts?.execute || !chromeApi.userScripts?.getScripts) {
+    throw new Error(getUserScriptsUnavailableMessage(userAgent));
+  }
+
+  try {
+    await chromeApi.userScripts.getScripts();
+  } catch {
+    throw new Error(getUserScriptsUnavailableMessage(userAgent));
+  }
+}
+
+function unwrapExecutionResults(results, scriptRecord, world) {
+  const [firstResult] = results ?? [];
+
+  if (!firstResult) {
+    return { value: undefined, world };
+  }
+
+  if (firstResult.error) {
+    throw new Error(firstResult.error || `Action "${scriptRecord.name}" failed.`);
+  }
+
+  return {
+    value: firstResult.result,
+    world,
+  };
+}
+
+function getBlockedPageMessage(url) {
+  if (typeof url === 'string' && url.startsWith('file:')) {
+    return 'Enable "Allow access to file URLs" on the extension details page if you want to run saved scripts on local files.';
+  }
+
+  return 'Chrome does not allow script injection on this page. Open a normal website tab and try again.';
+}
+
+function shouldFallbackToUserScriptWorld(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /content security policy|unsafe-eval|csp|main world/i.test(message);
 }
 
 function toFriendlyMessage(error) {
@@ -88,4 +138,9 @@ function toFriendlyMessage(error) {
   }
 
   return message || 'Script execution failed.';
+}
+
+function getChromeVersion(userAgent) {
+  const match = String(userAgent).match(/(?:Chrome|Chromium)\/(\d+)/);
+  return Number(match?.[1] ?? 0);
 }

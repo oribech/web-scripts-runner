@@ -138,8 +138,9 @@ export function createPopupController({ document, chromeApi, storageApi, confirm
     setStatus(`Running "${script.name}"...`, 'info');
 
     try {
-      await executeSavedScript(chromeApi, script);
-      setStatus(`Action "${script.name}" finished.`, 'success');
+      const execution = await executeSavedScript(chromeApi, script);
+      const suffix = execution.world === 'USER_SCRIPT' ? ' in CSP-safe mode.' : '.';
+      setStatus(`Action "${script.name}" finished${suffix}`, 'success');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error), 'error', true);
     } finally {

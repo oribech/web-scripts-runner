@@ -41,8 +41,9 @@ describe('popup-controller', () => {
       tabs: {
         query: vi.fn(async () => [{ id: 9, url: 'https://example.com' }]),
       },
-      scripting: {
-        executeScript: vi.fn(async () => [{ result: { ok: true, value: 'done' } }]),
+      userScripts: {
+        getScripts: vi.fn(async () => []),
+        execute: vi.fn(async () => [{ result: 'done' }]),
       },
     };
 
@@ -70,7 +71,7 @@ describe('popup-controller', () => {
     await flushTasks();
 
     expect(chromeApi.tabs.query).toHaveBeenCalledWith({ active: true, currentWindow: true });
-    expect(chromeApi.scripting.executeScript).toHaveBeenCalledTimes(1);
+    expect(chromeApi.userScripts.execute).toHaveBeenCalledTimes(1);
     expect(document.getElementById('status').textContent).toContain('finished');
   });
 
@@ -83,7 +84,10 @@ describe('popup-controller', () => {
       document,
       chromeApi: {
         tabs: { query: vi.fn() },
-        scripting: { executeScript: vi.fn() },
+        userScripts: {
+          getScripts: vi.fn(async () => []),
+          execute: vi.fn(async () => [{ result: undefined }]),
+        },
       },
       storageApi: storage,
       confirm: vi.fn(() => true),
