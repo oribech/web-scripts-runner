@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Web Scripts Runner</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Current tab helper</p>
+          <h1>Web Scripts Runner</h1>
+        </div>
+        <button id="open-editor" class="icon-button" type="button" aria-label="Add action">
+          +
+        </button>
+      </header>
+
+      <p class="subtitle">Save console scripts as reusable action buttons.</p>
+      <div id="status" class="status" aria-live="polite"></div>
+
+      <section id="empty-state" class="empty-state">
+        <h2>No saved actions yet</h2>
+        <p>Click the + button, paste your JavaScript, give it a name, and save it.</p>
+      </section>
+
+      <section id="actions-list" class="actions-list" aria-label="Saved actions"></section>
+    </main>
+
+    <div id="editor-modal" class="modal" hidden>
+      <div class="modal__backdrop" data-close-modal></div>
+      <section class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+        <div class="modal__header">
+          <h2 id="editor-title">New action</h2>
+          <button id="close-editor" class="icon-button icon-button--small" type="button" aria-label="Close editor">
+            ×
+          </button>
+        </div>
+
+        <form id="script-form" class="form">
+          <label class="field">
+            <span>Action name</span>
+            <input id="script-name" name="name" type="text" maxlength="80" placeholder="Example: Accept cookies" required />
+          </label>
+
+          <label class="field field--grow">
+            <span>JavaScript</span>
+            <textarea
+              id="script-code"
+              name="script"
+              spellcheck="false"
+              placeholder="document.querySelector('button')?.click();"
+              required
+            ></textarea>
+          </label>
+
+          <p class="hint">Runs on the current tab. You can use plain JavaScript and <code>await</code>.</p>
+
+          <div class="form__actions">
+            <button id="cancel-editor" class="secondary-button" type="button">Cancel</button>
+            <button id="save-script" class="primary-button" type="submit">Save action</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

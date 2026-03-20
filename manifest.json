@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Web Scripts Runner",
+  "description": "Save JavaScript snippets as reusable action buttons and run them on the current tab.",
+  "version": "1.0.0",
+  "permissions": ["storage", "scripting", "activeTab", "tabs"],
+  "action": {
+    "default_title": "Web Scripts Runner",
+    "default_popup": "popup.html"
+  }
+}
